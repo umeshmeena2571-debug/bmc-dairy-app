@@ -98,11 +98,32 @@ function renderSamitiMaster() {
         <td><strong>${s.code}</strong></td>
         <td>${s.name}</td>
         <td>${s.phone}</td>
-        <td><button class="btn-danger" onclick="deleteSamiti('${s.code}')">हटाएं</button></td>
+        <td style="white-space:nowrap;">
+          <button class="btn-secondary" style="padding:4px 8px; font-size:0.75rem; border-radius:4px; border:none; cursor:pointer; background:#1976d2; color:#fff; margin-right:4px;" onclick="editSamiti('${s.code}')">✏️ एडिट</button>
+          <button class="btn-danger" onclick="deleteSamiti('${s.code}')">हटाएं</button>
+        </td>
       </tr>
     `;
     datalist.innerHTML += `<option value="${s.code}">${s.name}</option>`;
   });
+}
+
+function editSamiti(code) {
+  const found = samitis.find(s => s.code === code);
+  if (!found) return;
+
+  const codeInput = document.getElementById("newSamitiCode");
+  const nameInput = document.getElementById("newSamitiName");
+  const phoneInput = document.getElementById("newSamitiPhone");
+
+  codeInput.value = found.code;
+  nameInput.value = found.name;
+  phoneInput.value = found.phone;
+
+  // मोबाइल नंबर बॉक्स पर सीधा फोकस ले जाना और ऊपर स्क्रॉल करना
+  phoneInput.scrollIntoView({ behavior: "smooth", block: "center" });
+  phoneInput.focus();
+  phoneInput.select();
 }
 
 async function addSamiti() {
@@ -129,7 +150,7 @@ async function addSamiti() {
     document.getElementById("newSamitiPhone").value = "";
 
     await fetchSamitisFromDB();
-    alert("✅ समिति ऑनलाइन MongoDB में स्थायी रूप से सेव हो गई!");
+    alert("✅ समिति और WhatsApp नंबर अपडेट हो गया!");
   } catch (err) {
     alert("❌ समिति सेव नहीं हुई: " + err.message);
   }
