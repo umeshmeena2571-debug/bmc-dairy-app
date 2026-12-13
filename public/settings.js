@@ -1,4 +1,4 @@
-﻿let samitis = [];
+let samitis = [];
 let milkEntries = [];
 let bmcDailyRecords = {};
 let rateSettings = { fatRate: 925, bonus: 2.00 };
@@ -34,10 +34,16 @@ function calculateRatePerLitre(fatPercent) {
 }
 
 async function fetchRatesFromDB() {
-  const res = await fetch("/api/rates");
-  rateSettings = await res.json();
-  document.getElementById("settingFatRate").value = rateSettings.fatRate;
-  document.getElementById("settingBonus").value = rateSettings.bonus;
+  try {
+    const res = await fetch("/api/rates");
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || "Rate load error");
+    rateSettings = data;
+    document.getElementById("settingFatRate").value = rateSettings.fatRate;
+    document.getElementById("settingBonus").value = rateSettings.bonus;
+  } catch (err) {
+    console.error("Rates Error:", err);
+  }
 }
 
 async function saveRateSettings() {
@@ -49,21 +55,33 @@ async function saveRateSettings() {
     return;
   }
 
-  const res = await fetch("/api/rates", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ fatRate, bonus })
-  });
-  rateSettings = await res.json();
-  if (typeof calculateClusterPreview === "function") calculateClusterPreview();
-  if (typeof calculateBmcTankAndPnL === "function") calculateBmcTankAndPnL();
-  alert("✅ रेट और बोनस MongoDB में सेव हो गए!");
+  try {
+    const res = await fetch("/api/rates", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ fatRate, bonus })
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || "Save failed");
+    rateSettings = data;
+    if (typeof calculateClusterPreview === "function") calculateClusterPreview();
+    if (typeof calculateBmcTankAndPnL === "function") calculateBmcTankAndPnL();
+    alert("✅ रेट और बोनस ऑनलाइन सेव हो गए!");
+  } catch (err) {
+    alert("❌ सेव नहीं हुआ: " + err.message);
+  }
 }
 
 async function fetchSamitisFromDB() {
-  const res = await fetch("/api/samitis");
-  samitis = await res.json();
-  renderSamitiMaster();
+  try {
+    const res = await fetch("/api/samitis");
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || "Samiti load error");
+    samitis = data;
+    renderSamitiMaster();
+  } catch (err) {
+    console.error("Samiti Fetch Error:", err);
+  }
 }
 
 function renderSamitiMaster() {
@@ -97,24 +115,35 @@ async function addSamiti() {
     return;
   }
 
-  await fetch("/api/samitis", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ code, name, phone })
-  });
+  try {
+    const res = await fetch("/api/samitis", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ code, name, phone })
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || "Samiti save failed");
 
-  document.getElementById("newSamitiCode").value = "";
-  document.getElementById("newSamitiName").value = "";
-  document.getElementById("newSamitiPhone").value = "";
+    document.getElementById("newSamitiCode").value = "";
+    document.getElementById("newSamitiName").value = "";
+    document.getElementById("newSamitiPhone").value = "";
 
-  await fetchSamitisFromDB();
-  alert("✅ समिति MongoDB में स्थायी रूप से सेव हो गई!");
+    await fetchSamitisFromDB();
+    alert("✅ समिति ऑनलाइन MongoDB में स्थायी रूप से सेव हो गई!");
+  } catch (err) {
+    alert("❌ समिति सेव नहीं हुई: " + err.message);
+  }
 }
 
 async function deleteSamiti(code) {
-  if (confirm("क्या आप वाकई इस समिति को MongoDB से हटाना चाहते हैं?")) {
-    await fetch(`/api/samitis/${encodeURIComponent(code)}`, { method: "DELETE" });
-    await fetchSamitisFromDB();
+  if (confirm("क्या आप वाकई इस समिति को हटाना चाहते हैं?")) {
+    try {
+      const res = await fetch(`/api/samitis/${encodeURIComponent(code)}`, { method: "DELETE" });
+      if (!res.ok) throw new Error("Delete failed");
+      await fetchSamitisFromDB();
+    } catch (err) {
+      alert("❌ हटाने में त्रुटि: " + err.message);
+    }
   }
 }
 
