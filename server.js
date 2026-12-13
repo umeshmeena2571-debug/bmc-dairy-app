@@ -144,7 +144,12 @@ app.get("/api/entries", async (req, res) => {
 
 app.post("/api/entries", async (req, res) => {
   try {
-    const entry = await MilkEntry.create(req.body);
+    const { sheetDate, shift, samitiCode } = req.body;
+    const entry = await MilkEntry.findOneAndUpdate(
+      { sheetDate, shift, samitiCode },
+      req.body,
+      { upsert: true, new: true }
+    );
     res.json(entry);
   } catch (e) {
     res.status(500).json({ error: e.message });
