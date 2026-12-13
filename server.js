@@ -8,7 +8,7 @@ app.use(cors());
 app.use(express.json());
 app.use(express.static(path.join(__dirname, "public")));
 
-const MONGO_URI = process.env.MONGO_URI || "mongodb+srv://umeshmeena2571_db_user:0GTaBugbKlWHha6D@bmc.fwxeg1r.mongodb.net/bmc_dairy?retryWrites=true&w=majority";
+const MONGO_URI = process.env.MONGO_URI || "mongodb+srv://umeshmeena2571_db_user:Umesh2892026@bmc.fwxeg1r.mongodb.net/bmc_dairy?retryWrites=true&w=majority";
 
 // Vercel Serverless ke liye cached MongoDB connection
 let isConnected = false;
