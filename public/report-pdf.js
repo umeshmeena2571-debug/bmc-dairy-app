@@ -1,62 +1,59 @@
 async function renderReport() {
-  const selectedDate = document.getElementById("reportDate").value;
-  document.getElementById("pdfDateDisplay").innerText = formatDateIndian(selectedDate);
-  document.getElementById("pdfFatRate").innerText = rateSettings.fatRate;
-  document.getElementById("pdfBonus").innerText = rateSettings.bonus.toFixed(2);
+  const selectedDate = document.getElementById("reportDate").value || getTodayISO();
+  document.getElementById("repSheetDate").innerText = formatDateIndian(selectedDate);
+  document.getElementById("repFatRate").innerText = rateSettings.fatRate;
+  document.getElementById("repBonus").innerText = rateSettings.bonus.toFixed(2);
 
   const [entriesRes, bmcRes] = await Promise.all([
     fetch(`/api/entries?sheetDate=${selectedDate}`),
     fetch(`/api/bmc-daily/${selectedDate}`)
   ]);
 
-  const clusterList = await entriesRes.json();
-  clusterList.sort((a, b) => {
-    if (a.samitiCode !== b.samitiCode) {
-      return a.samitiCode.localeCompare(b.samitiCode, undefined, { numeric: true });
-    }
-    return a.shift === "सायंकाल" ? -1 : 1;
+  const filteredEntries = await entriesRes.json();
+  const bmc = await bmcRes.json();
+
+  // --- TABLE 1: Cluster Samitis ---
+  const tbody = document.getElementById("clusterReportBody");
+  tbody.innerHTML = "";
+
+  let cKg = 0, cKiloFat = 0, cKiloSnf = 0;
+
+  filteredEntries.forEach((e, index) => {
+    cKg += e.kg || 0;
+    cKiloFat += e.kiloFat || 0;
+    cKiloSnf += e.kiloSnf || 0;
+
+    tbody.innerHTML += `
+      <tr>
+        <td>${index + 1}</td>
+        <td><strong>${e.samitiName}</strong></td>
+        <td>${e.samitiCode}</td>
+        <td>${e.shift} (${formatDateIndian(e.actualDate).slice(0, 5)})</td>
+        <td>${(e.kg || 0).toFixed(2)}</td>
+        <td>${(e.fat || 0).toFixed(1)}</td>
+        <td></td>
+        <td>${(e.snf || 0).toFixed(1)}</td>
+        <td>${(e.kiloFat || 0).toFixed(2)}</td>
+        <td>${(e.kiloSnf || 0).toFixed(2)}</td>
+        <td class="no-print"><button class="btn-danger" onclick="deleteMilkEntry('${e._id}')">X</button></td>
+      </tr>
+    `;
   });
 
-  const cBody = document.getElementById("reportClusterBody");
-  cBody.innerHTML = "";
+  const cAvgFat = cKg > 0 ? (cKiloFat / cKg) * 100 : 0;
+  const cAvgSnf = cKg > 0 ? (cKiloSnf / cKg) * 100 : 0;
 
-  let cTotKg = 0, cTotKiloFat = 0, cTotKiloSnf = 0;
+  document.getElementById("totClustKg").innerText = cKg.toFixed(2);
+  document.getElementById("totClustFatPct").innerText = cAvgFat.toFixed(2);
+  document.getElementById("totClustSnfPct").innerText = cAvgSnf.toFixed(2);
+  document.getElementById("totClustKiloFat").innerText = cKiloFat.toFixed(2);
+  document.getElementById("totClustKiloSnf").innerText = cKiloSnf.toFixed(2);
 
-  if (clusterList.length === 0) {
-    cBody.innerHTML = `<tr><td colspan="11">इस शीट दिनांक के लिए कोई क्लस्टर एंट्री नहीं है।</td></tr>`;
-  } else {
-    clusterList.forEach((item, i) => {
-      cTotKg += item.kg;
-      cTotKiloFat += item.kiloFat;
-      cTotKiloSnf += item.kiloSnf;
+  // --- TABLE 2: Sirf BMC Samiti Ki Swayam Kharid ---
+  const ownBody = document.getElementById("bmcOwnReportBody");
+  ownBody.innerHTML = "";
 
-      const dateTag = item.actualDate ? formatDateIndian(item.actualDate).slice(0, 5) : "";
-
-      cBody.innerHTML += `
-        <tr>
-          <td>${i + 1}</td>
-          <td style="text-align:left;">${item.samitiName}</td>
-          <td>${item.samitiCode}</td>
-          <td>${item.shift} (${dateTag})</td>
-          <td>${item.kg.toFixed(2)}</td>
-          <td>${item.fat.toFixed(1)}</td>
-          <td></td>
-          <td>${item.snf.toFixed(1)}</td>
-          <td>${item.kiloFat.toFixed(2)}</td>
-          <td>${item.kiloSnf.toFixed(2)}</td>
-          <td class="no-print"><button class="btn-danger" onclick="deleteClusterEntry('${item._id}')">X</button></td>
-        </tr>
-      `;
-    });
-  }
-
-  document.getElementById("cTotKg").innerText = cTotKg.toFixed(2);
-  document.getElementById("cAvgFat").innerText = cTotKg > 0 ? ((cTotKiloFat * 100) / cTotKg).toFixed(2) : "-";
-  document.getElementById("cAvgSnf").innerText = cTotKg > 0 ? ((cTotKiloSnf * 100) / cTotKg).toFixed(2) : "-";
-  document.getElementById("cTotKiloFat").innerText = cTotKiloFat.toFixed(2);
-  document.getElementById("cTotKiloSnf").innerText = cTotKiloSnf.toFixed(2);
-
-  const rec = (await bmcRes.json()) || {
+  const rec = bmc || {
     ownEveLtr: 0, ownEveFat: 0, ownEveSnf: 0, ownEveClr: 28.5,
     ownMornLtr: 0, ownMornFat: 0, ownMornSnf: 0, ownMornClr: 28.5,
     tankLtr: 0, tankClr: 28.48, tankFat: 0, tankSnf: 0
@@ -64,113 +61,141 @@ async function renderReport() {
 
   const own = computeBmcOwnTotals(rec);
 
-  const tankKg = rec.tankLtr * getDensityFromClr(rec.tankClr);
-  const tankKiloFat = (tankKg * rec.tankFat) / 100;
-  const tankKiloSnf = (tankKg * rec.tankSnf) / 100;
-  const tankAmt = rec.tankFat > 0 ? rec.tankLtr * calculateRatePerLitre(rec.tankFat) : 0;
-
-  const bmcNetLtr = rec.tankLtr;
-  const bmcNetKg = tankKg - cTotKg;
-  const bmcNetKiloFat = tankKiloFat - cTotKiloFat;
-  const bmcNetKiloSnf = tankKiloSnf - cTotKiloSnf;
-  const bmcNetAmt = tankAmt;
-
-  const pnlLtr = bmcNetLtr - own.total.ltr;
-  const pnlKg = bmcNetKg - own.total.kg;
-  const pnlKiloFat = bmcNetKiloFat - own.total.kiloFat;
-  const pnlKiloSnf = bmcNetKiloSnf - own.total.kiloSnf;
-  const pnlAmt = bmcNetAmt - own.total.amt;
-
-  document.getElementById("pdfSummaryBody").innerHTML = `
+  ownBody.innerHTML += `
     <tr>
-      <td style="text-align:left;">BMC स्वयं की खरीद - कल शाम (CLR: ${own.eve.clr})</td>
-      <td>${own.eve.ltr.toFixed(2)}</td>
-      <td>${own.eve.kg.toFixed(2)}</td>
-      <td>${own.eve.fat}%</td>
-      <td>${own.eve.snf}%</td>
-      <td>${own.eve.kiloFat.toFixed(2)}</td>
-      <td>${own.eve.kiloSnf.toFixed(2)}</td>
-      <td>₹${own.eve.amt.toFixed(2)}</td>
+      <td style="text-align:left;">BMC स्वयं की खरीद - कल शाम (CLR: ${rec.ownEveClr})</td>
+      <td>${own.eveLtr.toFixed(2)}</td>
+      <td>${own.eveKg.toFixed(2)}</td>
+      <td>${own.eveFat.toFixed(2)}%</td>
+      <td>${own.eveSnf.toFixed(2)}%</td>
+      <td>${own.eveKiloFat.toFixed(2)}</td>
+      <td>${own.eveKiloSnf.toFixed(2)}</td>
+      <td>₹${own.eveAmt.toFixed(2)}</td>
     </tr>
     <tr>
-      <td style="text-align:left;">BMC स्वयं की खरीद - आज सुबह (CLR: ${own.morn.clr})</td>
-      <td>${own.morn.ltr.toFixed(2)}</td>
-      <td>${own.morn.kg.toFixed(2)}</td>
-      <td>${own.morn.fat}%</td>
-      <td>${own.morn.snf}%</td>
-      <td>${own.morn.kiloFat.toFixed(2)}</td>
-      <td>${own.morn.kiloSnf.toFixed(2)}</td>
-      <td>₹${own.morn.amt.toFixed(2)}</td>
+      <td style="text-align:left;">BMC स्वयं की खरीद - आज सुबह (CLR: ${rec.ownMornClr})</td>
+      <td>${own.mornLtr.toFixed(2)}</td>
+      <td>${own.mornKg.toFixed(2)}</td>
+      <td>${own.mornFat.toFixed(2)}%</td>
+      <td>${own.mornSnf.toFixed(2)}%</td>
+      <td>${own.mornKiloFat.toFixed(2)}</td>
+      <td>${own.mornKiloSnf.toFixed(2)}</td>
+      <td>₹${own.mornAmt.toFixed(2)}</td>
     </tr>
+    <tr class="total-row">
+      <td style="text-align:left;">कुल BMC स्वयं की खरीद (शाम + सुबह) [B]</td>
+      <td>${own.totOwnLtr.toFixed(2)}</td>
+      <td>${own.totOwnKg.toFixed(2)}</td>
+      <td>${own.avgOwnFat.toFixed(2)}%</td>
+      <td>${own.avgOwnSnf.toFixed(2)}%</td>
+      <td>${own.totOwnKiloFat.toFixed(2)}</td>
+      <td>${own.totOwnKiloSnf.toFixed(2)}</td>
+      <td>₹${own.totOwnAmt.toFixed(2)}</td>
+    </tr>
+  `;
+
+  // --- TABLE 3: Kul BMC Tank Gauge - Cluster = Shuddh Bacha Dudh vs BMC Kharid ---
+  const matchBody = document.getElementById("bmcTankMatchReportBody");
+  matchBody.innerHTML = "";
+
+  const tankLtr = parseFloat(rec.tankLtr) || 0;
+  const tankClr = parseFloat(rec.tankClr) || 28.48;
+  const tankFat = parseFloat(rec.tankFat) || 0;
+  const tankSnf = parseFloat(rec.tankSnf) || 0;
+  const tankDensity = getDensityFromClr(tankClr);
+  const tankKg = tankLtr * tankDensity;
+  const tankKiloFat = (tankKg * tankFat) / 100;
+  const tankKiloSnf = (tankKg * tankSnf) / 100;
+  const tankRate = tankFat > 0 ? calculateRatePerLitre(tankFat) : 0;
+  const tankAmt = tankLtr * tankRate;
+
+  // Shuddh BMC Samiti Dudh = Kul Tank - Kul Cluster (A)
+  const pureBmcKg = tankKg - cKg;
+  const pureBmcLtr = tankDensity > 0 ? (pureBmcKg / tankDensity) : 0;
+  const pureBmcKiloFat = tankKiloFat - cKiloFat;
+  const pureBmcKiloSnf = tankKiloSnf - cKiloSnf;
+  const pureBmcFatPct = pureBmcKg > 0 ? (pureBmcKiloFat / pureBmcKg) * 100 : 0;
+  const pureBmcSnfPct = pureBmcKg > 0 ? (pureBmcKiloSnf / pureBmcKg) * 100 : 0;
+  const pureBmcRate = pureBmcFatPct > 0 ? calculateRatePerLitre(pureBmcFatPct) : 0;
+  const pureBmcAmt = pureBmcLtr * pureBmcRate;
+
+  // Labh / Hani = Shuddh Bacha Dudh [C] - Kul BMC Kharid [B]
+  const diffLtr = pureBmcLtr - own.totOwnLtr;
+  const diffKg = pureBmcKg - own.totOwnKg;
+  const diffKiloFat = pureBmcKiloFat - own.totOwnKiloFat;
+  const diffKiloSnf = pureBmcKiloSnf - own.totOwnKiloSnf;
+  const diffAmt = pureBmcAmt - own.totOwnAmt;
+
+  const pnlColor = diffKg >= 0 ? "#1b5e20" : "#b71c1c";
+  const pnlSign = diffKg >= 0 ? "+" : "";
+  const amtSign = diffAmt >= 0 ? "+" : "";
+
+  matchBody.innerHTML += `
     <tr>
-      <td style="text-align:left;"><strong>कुल BMC स्वयं की खरीद (शाम + सुबह)</strong></td>
-      <td><strong>${own.total.ltr.toFixed(2)}</strong></td>
-      <td><strong>${own.total.kg.toFixed(2)}</strong></td>
-      <td><strong>${own.total.kg > 0 ? ((own.total.kiloFat * 100) / own.total.kg).toFixed(2) + "%" : "-"}</strong></td>
-      <td><strong>${own.total.kg > 0 ? ((own.total.kiloSnf * 100) / own.total.kg).toFixed(2) + "%" : "-"}</strong></td>
-      <td><strong>${own.total.kiloFat.toFixed(2)}</strong></td>
-      <td><strong>${own.total.kiloSnf.toFixed(2)}</strong></td>
-      <td><strong>₹${own.total.amt.toFixed(2)}</strong></td>
-    </tr>
-    <tr class="highlight-row">
-      <td style="text-align:left;"><strong>कुल BMC टैंक गेज (CLR: ${rec.tankClr})</strong></td>
-      <td>${rec.tankLtr.toFixed(2)}</td>
+      <td style="text-align:left;"><strong>कुल BMC टैंक गेज (CLR: ${tankClr})</strong></td>
+      <td>${tankLtr.toFixed(2)}</td>
       <td>${tankKg.toFixed(2)}</td>
-      <td>${rec.tankFat}%</td>
-      <td>${rec.tankSnf}%</td>
+      <td>${tankFat.toFixed(2)}%</td>
+      <td>${tankSnf.toFixed(2)}%</td>
       <td>${tankKiloFat.toFixed(2)}</td>
       <td>${tankKiloSnf.toFixed(2)}</td>
       <td>₹${tankAmt.toFixed(2)}</td>
     </tr>
     <tr>
-      <td style="text-align:left;"><strong>शुद्ध BMC समिति दूध (कुल टैंक - क्लस्टर)</strong></td>
-      <td>${bmcNetLtr.toFixed(2)}</td>
-      <td>${bmcNetKg.toFixed(2)}</td>
-      <td>${bmcNetKg > 0 ? ((bmcNetKiloFat * 100) / bmcNetKg).toFixed(2) + "%" : "-"}</td>
-      <td>${bmcNetKg > 0 ? ((bmcNetKiloSnf * 100) / bmcNetKg).toFixed(2) + "%" : "-"}</td>
-      <td>${bmcNetKiloFat.toFixed(2)}</td>
-      <td>${bmcNetKiloSnf.toFixed(2)}</td>
-      <td>₹${bmcNetAmt.toFixed(2)}</td>
+      <td style="text-align:left;">घटाएं: कुल क्लस्टर समितियों का दूध (A)</td>
+      <td>-</td>
+      <td>-${cKg.toFixed(2)}</td>
+      <td>${cAvgFat.toFixed(2)}%</td>
+      <td>${cAvgSnf.toFixed(2)}%</td>
+      <td>-${cKiloFat.toFixed(2)}</td>
+      <td>-${cKiloSnf.toFixed(2)}</td>
+      <td>-</td>
     </tr>
-    <tr class="total-row">
-      <td style="text-align:left;"><strong>BMC समिति लाभ / हानि (किलो आधारित Profit/Loss)</strong></td>
-      <td>${pnlLtr >= 0 ? "+" : ""}${pnlLtr.toFixed(2)}</td>
-      <td><strong>${pnlKg >= 0 ? "+" : ""}${pnlKg.toFixed(2)} Kg</strong></td>
+    <tr style="background:#e3f2fd; font-weight:bold;">
+      <td style="text-align:left;">शुद्ध बचा हुआ BMC समिति दूध (टैंक − क्लस्टर) [C]</td>
+      <td>${pureBmcLtr.toFixed(2)}</td>
+      <td>${pureBmcKg.toFixed(2)}</td>
+      <td>${pureBmcFatPct.toFixed(2)}%</td>
+      <td>${pureBmcSnfPct.toFixed(2)}%</td>
+      <td>${pureBmcKiloFat.toFixed(2)}</td>
+      <td>${pureBmcKiloSnf.toFixed(2)}</td>
+      <td>₹${pureBmcAmt.toFixed(2)}</td>
+    </tr>
+    <tr style="background:${diffKg >= 0 ? '#e8f5e9' : '#ffebee'}; font-weight:bold; color:${pnlColor}; font-size:0.9rem;">
+      <td style="text-align:left;">BMC समिति लाभ / हानि (शुद्ध बचा दूध [C] − कुल BMC खरीद [B])</td>
+      <td>${diffLtr >= 0 ? '+' : ''}${diffLtr.toFixed(2)}</td>
+      <td>${pnlSign}${diffKg.toFixed(2)} Kg</td>
       <td>-</td>
       <td>-</td>
-      <td>${pnlKiloFat >= 0 ? "+" : ""}${pnlKiloFat.toFixed(2)}</td>
-      <td>${pnlKiloSnf >= 0 ? "+" : ""}${pnlKiloSnf.toFixed(2)}</td>
-      <td><strong>${pnlAmt >= 0 ? "+" : ""}₹${pnlAmt.toFixed(2)}</strong></td>
+      <td>${diffKiloFat >= 0 ? '+' : ''}${diffKiloFat.toFixed(2)}</td>
+      <td>${diffKiloSnf >= 0 ? '+' : ''}${diffKiloSnf.toFixed(2)}</td>
+      <td>${amtSign}₹${diffAmt.toFixed(2)}</td>
     </tr>
   `;
 }
 
-async function deleteClusterEntry(id) {
-  if (confirm("क्या आप इस क्लस्टर एंट्री को MongoDB से डिलीट करना चाहते हैं?")) {
+async function deleteMilkEntry(id) {
+  if (confirm("क्या आप वाकई यह एंट्री हटाना चाहते हैं?")) {
     await fetch(`/api/entries/${id}`, { method: "DELETE" });
     await renderReport();
   }
 }
 
-function downloadPDF() {
-  const selectedDate = document.getElementById("reportDate").value;
-  const element = document.getElementById("pdf-report-area");
+function downloadReportPDF() {
+  const element = document.getElementById("printableReportArea");
+  const selectedDate = document.getElementById("reportDate").value || getTodayISO();
 
-  document.querySelectorAll(".no-print").forEach(el => (el.style.display = "none"));
+  document.querySelectorAll(".no-print").forEach(el => el.style.display = "none");
 
   const opt = {
-    margin: 6,
-    filename: `BMC_Report_${formatDateIndian(selectedDate)}.pdf`,
+    margin: 0.3,
+    filename: `BMC_Dairy_Report_${selectedDate}.pdf`,
     image: { type: "jpeg", quality: 0.98 },
     html2canvas: { scale: 2 },
-    jsPDF: { unit: "mm", format: "a4", orientation: "landscape" }
+    jsPDF: { unit: "in", format: "a4", orientation: "landscape" }
   };
 
-  html2pdf()
-    .set(opt)
-    .from(element)
-    .save()
-    .then(() => {
-      document.querySelectorAll(".no-print").forEach(el => (el.style.display = ""));
-    });
+  html2pdf().set(opt).from(element).save().then(() => {
+    document.querySelectorAll(".no-print").forEach(el => el.style.display = "");
+  });
 }
