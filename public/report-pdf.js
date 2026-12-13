@@ -1,4 +1,4 @@
-﻿async function renderReport() {
+async function renderReport() {
   const selectedDate = document.getElementById("reportDate").value;
   document.getElementById("pdfDateDisplay").innerText = formatDateIndian(selectedDate);
   document.getElementById("pdfFatRate").innerText = rateSettings.fatRate;

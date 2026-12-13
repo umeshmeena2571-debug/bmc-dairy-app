@@ -30,23 +30,16 @@ function autoFillSamiti() {
 
 function calculateClusterPreview() {
   const kg = parseFloat(document.getElementById("milkQtyInput").value) || 0;
-  const clrEl = document.getElementById("milkClr");
-  const clr = clrEl ? (parseFloat(clrEl.value) || 30) : 30;
   const fat = parseFloat(document.getElementById("milkFat").value) || 0;
   const snf = parseFloat(document.getElementById("milkSnf").value) || 0;
 
-  const density = getDensityFromClr(clr);
-  const ltr = kg / density;
-
   const kiloFat = (kg * fat) / 100;
   const kiloSnf = (kg * snf) / 100;
-  const ratePerLtr = fat > 0 ? calculateRatePerLitre(fat) : 0;
-  const amount = ltr * ratePerLtr;
 
-  document.getElementById("prevKgLtr").innerText = `${kg.toFixed(2)} Kg / ${ltr.toFixed(2)} L`;
-  document.getElementById("prevRate").innerText = `₹${ratePerLtr.toFixed(2)}`;
-  document.getElementById("prevKiloFatSnf").innerText = `${kiloFat.toFixed(2)} / ${kiloSnf.toFixed(2)}`;
-  document.getElementById("prevAmount").innerText = `₹${amount.toFixed(2)}`;
+  const prevKgEl = document.getElementById("prevKgLtr");
+  const prevFatSnfEl = document.getElementById("prevKiloFatSnf");
+  if (prevKgEl) prevKgEl.innerText = `${kg.toFixed(2)} Kg`;
+  if (prevFatSnfEl) prevFatSnfEl.innerText = `${kiloFat.toFixed(2)} / ${kiloSnf.toFixed(2)}`;
 }
 
 async function saveClusterEntry(sendWhatsApp) {
@@ -55,8 +48,6 @@ async function saveClusterEntry(sendWhatsApp) {
   const shift = document.querySelector('input[name="clusterShift"]:checked').value;
   const code = document.getElementById("entrySamitiCode").value.trim();
   const kg = parseFloat(document.getElementById("milkQtyInput").value);
-  const clrEl = document.getElementById("milkClr");
-  const clr = clrEl ? (parseFloat(clrEl.value) || 30) : 30;
   const fat = parseFloat(document.getElementById("milkFat").value);
   const snf = parseFloat(document.getElementById("milkSnf").value);
 
@@ -76,7 +67,6 @@ async function saveClusterEntry(sendWhatsApp) {
   btns.forEach(b => (b.disabled = true));
 
   try {
-    // Pehle check karein ki is samiti ki is shift ki entry pehle se to nahi hai
     const checkRes = await fetch(`/api/entries?sheetDate=${currentSheetDate}`);
     const existingList = await checkRes.json();
     const alreadyExists = existingList.find(
@@ -92,12 +82,8 @@ async function saveClusterEntry(sendWhatsApp) {
       }
     }
 
-    const density = getDensityFromClr(clr);
-    const ltr = kg / density;
     const kiloFat = (kg * fat) / 100;
     const kiloSnf = (kg * snf) / 100;
-    const ratePerLtr = calculateRatePerLitre(fat);
-    const amount = ltr * ratePerLtr;
 
     const newRecord = {
       sheetDate: currentSheetDate,
@@ -107,14 +93,14 @@ async function saveClusterEntry(sendWhatsApp) {
       samitiName: samiti.name,
       phone: samiti.phone,
       kg: parseFloat(kg.toFixed(2)),
-      ltr: parseFloat(ltr.toFixed(2)),
-      clr,
+      ltr: 0,
+      clr: null,
       fat,
       snf,
       kiloFat: parseFloat(kiloFat.toFixed(2)),
       kiloSnf: parseFloat(kiloSnf.toFixed(2)),
-      ratePerLtr: parseFloat(ratePerLtr.toFixed(2)),
-      amount: parseFloat(amount.toFixed(2))
+      ratePerLtr: 0,
+      amount: 0
     };
 
     const saveRes = await fetch("/api/entries", {
@@ -140,11 +126,9 @@ async function saveClusterEntry(sendWhatsApp) {
                   `📅 *दिनांक:* ${formatDateIndian(newRecord.actualDate)} (${shift})\n` +
                   `🏢 *समिति:* ${samiti.name} (कोड: ${samiti.code})\n` +
                   `------------------------\n` +
-                  `⚖️ *मात्रा:* ${newRecord.kg.toFixed(2)} Kg (${newRecord.ltr.toFixed(2)} Ltr)\n` +
+                  `⚖️ *मात्रा:* ${newRecord.kg.toFixed(2)} Kg\n` +
                   `🧈 *फैट:* ${fat.toFixed(1)}% | *SNF:* ${snf.toFixed(1)}%\n` +
                   `📊 *किलो फैट:* ${newRecord.kiloFat.toFixed(2)} | *किलो SNF:* ${newRecord.kiloSnf.toFixed(2)}\n` +
-                  `💰 *रेट:* ₹${newRecord.ratePerLtr.toFixed(2)}/Ltr\n` +
-                  `💵 *कुल राशि:* ₹${newRecord.amount.toFixed(2)}\n` +
                   `------------------------\n` +
                   `धन्यवाद!`;
 
