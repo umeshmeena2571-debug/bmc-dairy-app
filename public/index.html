@@ -1,0 +1,363 @@
+﻿<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BMC दुग्ध प्राप्ति एवं हिसाब प्रणाली</title>
+  <link rel="stylesheet" href="style.css" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+</head>
+<body>
+
+  <header class="app-header">
+    <h1>🥛 BMC दुग्ध प्राप्ति एवं हिसाब प्रणाली</h1>
+    <p>आज दिनांक: <strong id="headerTodayDate">-</strong></p>
+  </header>
+
+  <nav class="tabs">
+    <button class="tab-btn active" onclick="openTab('cluster-tab', this)">1. क्लस्टर दूध एंट्री</button>
+    <button class="tab-btn" onclick="openTab('bmc-tab', this)">2. BMC टैंक व लाभ-हानि</button>
+    <button class="tab-btn" onclick="openTab('report-tab', this)">3. रिपोर्ट / PDF</button>
+    <button class="tab-btn" onclick="openTab('settings-tab', this)">4. समिति व रेट सेटिंग</button>
+  </nav>
+
+  <main id="cluster-tab" class="tab-content active">
+    <div class="card">
+      <h2>🏢 दैनिक क्लस्टर दूध एंट्री</h2>
+
+      <div class="form-group">
+        <label>पारी और दिनांक चुनें (केवल आज सुबह या कल शाम):</label>
+        <div class="shift-toggle">
+          <input type="radio" name="clusterShift" id="shiftTodayMorning" value="सुबह" checked onchange="updateClusterShiftDate()" />
+          <label for="shiftTodayMorning" class="shift-box">☀️ आज सुबह (<span id="lblTodayDate">-</span>)</label>
+
+          <input type="radio" name="clusterShift" id="shiftYesterdayEvening" value="सायंकाल" onchange="updateClusterShiftDate()" />
+          <label for="shiftYesterdayEvening" class="shift-box">🌙 कल शाम (<span id="lblYesterdayDate">-</span>)</label>
+        </div>
+        <div class="locked-date-banner">
+          चुनी गई एंट्री दिनांक: <strong id="activeEntryDateDisplay">-</strong> | शीट दिनांक: <strong id="activeSheetDateDisplay">-</strong>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label>समिति कोड नं. डालें या चुनें:</label>
+        <input type="text" id="entrySamitiCode" list="samitiCodeList" placeholder="जैसे: 289" oninput="autoFillSamiti()" />
+        <datalist id="samitiCodeList"></datalist>
+      </div>
+
+      <div id="samitiInfoBox" class="info-box hidden">
+        <div><strong>समिति:</strong> <span id="displaySamitiName">-</span></div>
+        <div><strong>WhatsApp:</strong> <span id="displaySamitiPhone">-</span></div>
+      </div>
+
+      <div class="grid-3">
+        <div class="form-group">
+          <label>मात्रा इकाई (Unit):</label>
+          <select id="milkUnit" onchange="calculateClusterPreview()">
+            <option value="kg">किलो (Kg)</option>
+            <option value="ltr">लीटर (Litre)</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>दूध की मात्रा:</label>
+          <input type="number" step="0.01" id="milkQtyInput" placeholder="0.00" oninput="calculateClusterPreview()" />
+        </div>
+        <div class="form-group">
+          <label>CLR (जैसे: 28.48):</label>
+          <input type="number" step="0.01" id="milkClr" value="28.5" oninput="calculateClusterPreview()" />
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="form-group">
+          <label>सामान्य फैट % (Fat):</label>
+          <input type="number" step="0.1" id="milkFat" placeholder="जैसे: 5.0" oninput="calculateClusterPreview()" />
+        </div>
+        <div class="form-group">
+          <label>सामान्य SNF %:</label>
+          <input type="number" step="0.1" id="milkSnf" placeholder="जैसे: 8.5" oninput="calculateClusterPreview()" />
+        </div>
+      </div>
+
+      <div class="calc-preview-grid">
+        <div>
+          <span>मात्रा (Kg / Litre)</span>
+          <strong id="prevKgLtr">0.00 Kg / 0.00 L</strong>
+        </div>
+        <div>
+          <span>रेट / लीटर (₹)</span>
+          <strong id="prevRate">₹0.00</strong>
+        </div>
+        <div>
+          <span>किलो फैट / किलो SNF</span>
+          <strong id="prevKiloFatSnf">0.00 / 0.00</strong>
+        </div>
+        <div>
+          <span>कुल राशि (Amount)</span>
+          <strong id="prevAmount" style="color:#d32f2f;">₹0.00</strong>
+        </div>
+      </div>
+
+      <div class="btn-group">
+        <button class="btn btn-whatsapp" onclick="saveClusterEntry(true)">✅ सेव करें और WhatsApp भेजें</button>
+        <button class="btn btn-secondary" onclick="saveClusterEntry(false)">💾 केवल डेटा सेव करें</button>
+      </div>
+    </div>
+  </main>
+
+  <main id="bmc-tab" class="tab-content">
+    <div class="card">
+      <h2>🏠 1. BMC समिति की स्वयं की खरीद (लीटर में -> किलो में)</h2>
+      <p class="hint" style="margin-bottom:12px;">शीट दिनांक: <strong id="bmcSheetDateLabel">-</strong> (कल शाम और आज सुबह की अलग-अलग मात्रा, फैट और SNF भरें)</p>
+
+      <div style="background:#f9fbe7; border:1px solid #dce775; padding:10px; border-radius:8px; margin-bottom:12px;">
+        <h4 style="margin-bottom:8px; color:#33691e;">🌙 कल शाम (Evening) BMC स्वयं खरीद:</h4>
+        <div class="grid-2">
+          <div class="form-group">
+            <label>कल शाम दूध (Litre):</label>
+            <input type="number" step="0.01" id="bmcOwnEveLtr" placeholder="0.00" oninput="calculateBmcTankAndPnL()" />
+          </div>
+          <div class="form-group">
+            <label>कल शाम फैट %:</label>
+            <input type="number" step="0.1" id="bmcOwnEveFat" placeholder="जैसे: 5.0" oninput="calculateBmcTankAndPnL()" />
+          </div>
+        </div>
+        <div class="grid-2" style="margin-bottom:0;">
+          <div class="form-group" style="margin-bottom:0;">
+            <label>कल शाम SNF %:</label>
+            <input type="number" step="0.1" id="bmcOwnEveSnf" placeholder="जैसे: 8.5" oninput="calculateBmcTankAndPnL()" />
+          </div>
+          <div class="form-group" style="margin-bottom:0;">
+            <label>कल शाम CLR:</label>
+            <input type="number" step="0.01" id="bmcOwnEveClr" value="28.5" oninput="calculateBmcTankAndPnL()" />
+          </div>
+        </div>
+      </div>
+
+      <div style="background:#e8f5e9; border:1px solid #a5d6a7; padding:10px; border-radius:8px; margin-bottom:12px;">
+        <h4 style="margin-bottom:8px; color:#1b5e20;">☀️ आज सुबह (Morning) BMC स्वयं खरीद:</h4>
+        <div class="grid-2">
+          <div class="form-group">
+            <label>आज सुबह दूध (Litre):</label>
+            <input type="number" step="0.01" id="bmcOwnMornLtr" placeholder="0.00" oninput="calculateBmcTankAndPnL()" />
+          </div>
+          <div class="form-group">
+            <label>आज सुबह फैट %:</label>
+            <input type="number" step="0.1" id="bmcOwnMornFat" placeholder="जैसे: 4.8" oninput="calculateBmcTankAndPnL()" />
+          </div>
+        </div>
+        <div class="grid-2" style="margin-bottom:0;">
+          <div class="form-group" style="margin-bottom:0;">
+            <label>आज सुबह SNF %:</label>
+            <input type="number" step="0.1" id="bmcOwnMornSnf" placeholder="जैसे: 8.4" oninput="calculateBmcTankAndPnL()" />
+          </div>
+          <div class="form-group" style="margin-bottom:0;">
+            <label>आज सुबह CLR:</label>
+            <input type="number" step="0.01" id="bmcOwnMornClr" value="28.5" oninput="calculateBmcTankAndPnL()" />
+          </div>
+        </div>
+      </div>
+
+      <div class="info-box" style="margin-bottom:0;">
+        <span><strong>कुल BMC स्वयं खरीद:</strong> <span id="bmcOwnSummaryText">0.00 Ltr = 0.00 Kg</span></span>
+        <span><strong>कुल राशि:</strong> <span id="bmcOwnAmtText">₹0.00</span></span>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>🛢️ 2. कुल BMC टैंक गेज (क्लस्टर + BMC समिति एक साथ)</h2>
+      <div class="grid-2">
+        <div class="form-group">
+          <label>कुल BMC टैंक दूध (Litre में):</label>
+          <input type="number" step="0.01" id="bmcTankLtr" placeholder="जैसे: 2000" oninput="calculateBmcTankAndPnL()" />
+        </div>
+        <div class="form-group">
+          <label>BMC टैंक CLR (जैसे: 28.48):</label>
+          <input type="number" step="0.01" id="bmcTankClr" value="28.48" oninput="calculateBmcTankAndPnL()" />
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="form-group">
+          <label>BMC टैंक फैट %:</label>
+          <input type="number" step="0.1" id="bmcTankFat" placeholder="जैसे: 5.2" oninput="calculateBmcTankAndPnL()" />
+        </div>
+        <div class="form-group">
+          <label>BMC टैंक SNF %:</label>
+          <input type="number" step="0.1" id="bmcTankSnf" placeholder="जैसे: 8.6" oninput="calculateBmcTankAndPnL()" />
+        </div>
+      </div>
+
+      <button class="btn btn-primary" style="width:100%; margin-bottom:14px;" onclick="saveBmcFullData()">💾 BMC स्वयं खरीद व टैंक हिसाब सेव करें</button>
+
+      <div class="pnl-box">
+        <h3>📊 किलो (Kg) आधारित BMC समिति लाभ-हानि (Profit & Loss)</h3>
+        <div class="table-responsive">
+          <table class="report-table">
+            <thead>
+              <tr>
+                <th>विवरण</th>
+                <th>लीटर (Ltr)</th>
+                <th>किलो (Kg)</th>
+                <th>किलो फैट</th>
+                <th>किलो SNF</th>
+                <th>कुल राशि (₹)</th>
+              </tr>
+            </thead>
+            <tbody id="pnlTableBody"></tbody>
+          </table>
+        </div>
+        <div id="netProfitBanner" class="profit-banner">
+          नेट लाभ / हानि (Net Profit/Loss): ₹0.00
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <main id="report-tab" class="tab-content">
+    <div class="card">
+      <div class="report-controls">
+        <div>
+          <label>रिपोर्ट शीट दिनांक चुनें:</label>
+          <input type="date" id="reportDate" onchange="renderReport()" />
+        </div>
+        <button class="btn btn-primary" onclick="downloadPDF()">📄 पूरी रिपोर्ट PDF डाउनलोड करें</button>
+      </div>
+
+      <div id="pdf-report-area" class="pdf-sheet">
+        <div class="pdf-header">
+          <h3>दुग्ध उत्पादक सहकारी समिति लि.</h3>
+          <h2>दैनिक दुग्ध प्राप्ति विवरण एवं लाभ-हानि पत्रक (B.M.C. समिति)</h2>
+          <div class="pdf-meta">
+            <span><strong>शीट दिनांक:</strong> <span id="pdfDateDisplay">-</span></span>
+            <span><strong>फैट रेट:</strong> ₹<span id="pdfFatRate">925</span> | <strong>बोनस:</strong> ₹<span id="pdfBonus">2.00</span>/Ltr</span>
+          </div>
+        </div>
+
+        <h4 class="section-title">1. क्लस्टर समितियों से प्राप्त दूध का विवरण</h4>
+        <div class="table-responsive">
+          <table class="report-table">
+            <thead>
+              <tr>
+                <th>क्र.</th>
+                <th>समिति का नाम</th>
+                <th>कोड</th>
+                <th>पारी (दिनांक)</th>
+                <th>लीटर</th>
+                <th>किलो (Kg)</th>
+                <th>फैट%</th>
+                <th>CLR</th>
+                <th>SNF%</th>
+                <th>किलो फैट</th>
+                <th>किलो SNF</th>
+                <th>रेट/L</th>
+                <th>राशि (₹)</th>
+                <th class="no-print">X</th>
+              </tr>
+            </thead>
+            <tbody id="reportClusterBody"></tbody>
+            <tfoot>
+              <tr class="total-row">
+                <td colspan="4"><strong>कुल क्लस्टर योग (A)</strong></td>
+                <td id="cTotLtr">0.00</td>
+                <td id="cTotKg">0.00</td>
+                <td id="cAvgFat">-</td>
+                <td>-</td>
+                <td id="cAvgSnf">-</td>
+                <td id="cTotKiloFat">0.00</td>
+                <td id="cTotKiloSnf">0.00</td>
+                <td>-</td>
+                <td id="cTotAmt">₹0.00</td>
+                <td class="no-print"></td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+
+        <h4 class="section-title" style="margin-top:14px;">2. कुल BMC टैंक मिलान एवं BMC समिति लाभ-हानि (किलो में)</h4>
+        <div class="table-responsive">
+          <table class="report-table">
+            <thead>
+              <tr>
+                <th>विवरण</th>
+                <th>लीटर (Ltr)</th>
+                <th>किलो (Kg)</th>
+                <th>फैट %</th>
+                <th>SNF %</th>
+                <th>किलो फैट</th>
+                <th>किलो SNF</th>
+                <th>कुल राशि (₹)</th>
+              </tr>
+            </thead>
+            <tbody id="pdfSummaryBody"></tbody>
+          </table>
+        </div>
+
+        <div class="pdf-footer">
+          <div>हस्ताक्षर (क्लस्टर समिति सचिव)</div>
+          <div>हस्ताक्षर (B.M.C. समिति सचिव)</div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <main id="settings-tab" class="tab-content">
+    <div class="card">
+      <h2>💰 दूध रेट और बोनस सेटिंग</h2>
+      <p class="hint" style="margin-bottom:10px;">फॉर्मूला: <code>((फैट % × फैट रेट) ÷ 100) + बोनस = प्रति लीटर रेट</code></p>
+      <div class="grid-2">
+        <div class="form-group">
+          <label>फैट रेट (जैसे: 925):</label>
+          <input type="number" step="0.01" id="settingFatRate" value="925" />
+        </div>
+        <div class="form-group">
+          <label>प्रति लीटर बोनस (₹ में, जैसे: 2.00):</label>
+          <input type="number" step="0.01" id="settingBonus" value="2.00" />
+        </div>
+      </div>
+      <button class="btn btn-primary" onclick="saveRateSettings()">💾 रेट सेटिंग सेव करें</button>
+    </div>
+
+    <div class="card">
+      <h2>🏢 नई क्लस्टर समिति जोड़ें / अपडेट करें</h2>
+      <div class="grid-3">
+        <div class="form-group">
+          <label>समिति कोड नं.:</label>
+          <input type="text" id="newSamitiCode" placeholder="जैसे: 289" />
+        </div>
+        <div class="form-group">
+          <label>समिति का नाम:</label>
+          <input type="text" id="newSamitiName" placeholder="जैसे: श्यामपुरा राहूवास" />
+        </div>
+        <div class="form-group">
+          <label>WhatsApp मोबाइल नं.:</label>
+          <input type="tel" id="newSamitiPhone" placeholder="10 अंकों का नंबर" maxlength="10" />
+        </div>
+      </div>
+      <button class="btn btn-primary" onclick="addSamiti()">➕ समिति सेव करें</button>
+    </div>
+
+    <div class="card">
+      <h2>रजिस्टर्ड क्लस्टर समितियों की सूची</h2>
+      <div class="table-responsive">
+        <table class="report-table">
+          <thead>
+            <tr>
+              <th>कोड नं.</th>
+              <th>समिति का नाम</th>
+              <th>WhatsApp नंबर</th>
+              <th>हटाएं</th>
+            </tr>
+          </thead>
+          <tbody id="samitiListBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+
+  <script src="settings.js"></script>
+  <script src="cluster-entry.js"></script>
+  <script src="bmc-tank.js"></script>
+  <script src="report-pdf.js"></script>
+</body>
+</html>
