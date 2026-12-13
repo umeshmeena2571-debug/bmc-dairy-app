@@ -20,17 +20,15 @@ async function renderReport() {
   const cBody = document.getElementById("reportClusterBody");
   cBody.innerHTML = "";
 
-  let cTotLtr = 0, cTotKg = 0, cTotKiloFat = 0, cTotKiloSnf = 0, cTotAmt = 0;
+  let cTotKg = 0, cTotKiloFat = 0, cTotKiloSnf = 0;
 
   if (clusterList.length === 0) {
-    cBody.innerHTML = `<tr><td colspan="14">इस शीट दिनांक के लिए कोई क्लस्टर एंट्री नहीं है।</td></tr>`;
+    cBody.innerHTML = `<tr><td colspan="11">इस शीट दिनांक के लिए कोई क्लस्टर एंट्री नहीं है।</td></tr>`;
   } else {
     clusterList.forEach((item, i) => {
-      cTotLtr += item.ltr;
       cTotKg += item.kg;
       cTotKiloFat += item.kiloFat;
       cTotKiloSnf += item.kiloSnf;
-      cTotAmt += item.amount;
 
       const dateTag = item.actualDate ? formatDateIndian(item.actualDate).slice(0, 5) : "";
 
@@ -40,28 +38,23 @@ async function renderReport() {
           <td style="text-align:left;">${item.samitiName}</td>
           <td>${item.samitiCode}</td>
           <td>${item.shift} (${dateTag})</td>
-          <td>${item.ltr.toFixed(2)}</td>
           <td>${item.kg.toFixed(2)}</td>
           <td>${item.fat.toFixed(1)}</td>
-          <td>${item.clr}</td>
+          <td></td>
           <td>${item.snf.toFixed(1)}</td>
           <td>${item.kiloFat.toFixed(2)}</td>
           <td>${item.kiloSnf.toFixed(2)}</td>
-          <td>${item.ratePerLtr.toFixed(2)}</td>
-          <td>${item.amount.toFixed(2)}</td>
           <td class="no-print"><button class="btn-danger" onclick="deleteClusterEntry('${item._id}')">X</button></td>
         </tr>
       `;
     });
   }
 
-  document.getElementById("cTotLtr").innerText = cTotLtr.toFixed(2);
   document.getElementById("cTotKg").innerText = cTotKg.toFixed(2);
   document.getElementById("cAvgFat").innerText = cTotKg > 0 ? ((cTotKiloFat * 100) / cTotKg).toFixed(2) : "-";
   document.getElementById("cAvgSnf").innerText = cTotKg > 0 ? ((cTotKiloSnf * 100) / cTotKg).toFixed(2) : "-";
   document.getElementById("cTotKiloFat").innerText = cTotKiloFat.toFixed(2);
   document.getElementById("cTotKiloSnf").innerText = cTotKiloSnf.toFixed(2);
-  document.getElementById("cTotAmt").innerText = `₹${cTotAmt.toFixed(2)}`;
 
   const rec = (await bmcRes.json()) || {
     ownEveLtr: 0, ownEveFat: 0, ownEveSnf: 0, ownEveClr: 28.5,
@@ -76,11 +69,11 @@ async function renderReport() {
   const tankKiloSnf = (tankKg * rec.tankSnf) / 100;
   const tankAmt = rec.tankFat > 0 ? rec.tankLtr * calculateRatePerLitre(rec.tankFat) : 0;
 
-  const bmcNetLtr = rec.tankLtr - cTotLtr;
+  const bmcNetLtr = rec.tankLtr;
   const bmcNetKg = tankKg - cTotKg;
   const bmcNetKiloFat = tankKiloFat - cTotKiloFat;
   const bmcNetKiloSnf = tankKiloSnf - cTotKiloSnf;
-  const bmcNetAmt = tankAmt - cTotAmt;
+  const bmcNetAmt = tankAmt;
 
   const pnlLtr = bmcNetLtr - own.total.ltr;
   const pnlKg = bmcNetKg - own.total.kg;
