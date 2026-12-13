@@ -1,4 +1,4 @@
-﻿let currentActualEntryDate = getTodayISO();
+let currentActualEntryDate = getTodayISO();
 let currentSheetDate = getTodayISO();
 
 function updateClusterShiftDate() {
@@ -28,15 +28,13 @@ function autoFillSamiti() {
 }
 
 function calculateClusterPreview() {
-  const unit = document.getElementById("milkUnit").value;
-  const rawQty = parseFloat(document.getElementById("milkQtyInput").value) || 0;
+  const kg = parseFloat(document.getElementById("milkQtyInput").value) || 0;
   const clr = parseFloat(document.getElementById("milkClr").value) || 28.5;
   const fat = parseFloat(document.getElementById("milkFat").value) || 0;
   const snf = parseFloat(document.getElementById("milkSnf").value) || 0;
 
   const density = getDensityFromClr(clr);
-  const kg = unit === "kg" ? rawQty : rawQty * density;
-  const ltr = unit === "ltr" ? rawQty : rawQty / density;
+  const ltr = kg / density;
 
   const kiloFat = (kg * fat) / 100;
   const kiloSnf = (kg * snf) / 100;
@@ -52,8 +50,7 @@ function calculateClusterPreview() {
 async function saveClusterEntry(sendWhatsApp) {
   const shift = document.querySelector('input[name="clusterShift"]:checked').value;
   const code = document.getElementById("entrySamitiCode").value.trim();
-  const unit = document.getElementById("milkUnit").value;
-  const rawQty = parseFloat(document.getElementById("milkQtyInput").value);
+  const kg = parseFloat(document.getElementById("milkQtyInput").value);
   const clr = parseFloat(document.getElementById("milkClr").value) || 28.5;
   const fat = parseFloat(document.getElementById("milkFat").value);
   const snf = parseFloat(document.getElementById("milkSnf").value);
@@ -64,14 +61,13 @@ async function saveClusterEntry(sendWhatsApp) {
     return;
   }
 
-  if (isNaN(rawQty) || rawQty <= 0 || isNaN(fat) || isNaN(snf)) {
-    alert("कृपया दूध की मात्रा, फैट और SNF सही से भरें!");
+  if (isNaN(kg) || kg <= 0 || isNaN(fat) || isNaN(snf)) {
+    alert("कृपया दूध की मात्रा (Kg), फैट और SNF सही से भरें!");
     return;
   }
 
   const density = getDensityFromClr(clr);
-  const kg = unit === "kg" ? rawQty : rawQty * density;
-  const ltr = unit === "ltr" ? rawQty : rawQty / density;
+  const ltr = kg / density;
 
   const kiloFat = (kg * fat) / 100;
   const kiloSnf = (kg * snf) / 100;
