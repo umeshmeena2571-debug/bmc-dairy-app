@@ -29,7 +29,8 @@ function autoFillSamiti() {
 
 function calculateClusterPreview() {
   const kg = parseFloat(document.getElementById("milkQtyInput").value) || 0;
-  const clr = parseFloat(document.getElementById("milkClr").value) || 28.5;
+  const clrEl = document.getElementById("milkClr");
+  const clr = clrEl ? (parseFloat(clrEl.value) || 30) : 30;
   const fat = parseFloat(document.getElementById("milkFat").value) || 0;
   const snf = parseFloat(document.getElementById("milkSnf").value) || 0;
 
@@ -51,7 +52,8 @@ async function saveClusterEntry(sendWhatsApp) {
   const shift = document.querySelector('input[name="clusterShift"]:checked').value;
   const code = document.getElementById("entrySamitiCode").value.trim();
   const kg = parseFloat(document.getElementById("milkQtyInput").value);
-  const clr = parseFloat(document.getElementById("milkClr").value) || 28.5;
+  const clrEl = document.getElementById("milkClr");
+  const clr = clrEl ? (parseFloat(clrEl.value) || 30) : 30;
   const fat = parseFloat(document.getElementById("milkFat").value);
   const snf = parseFloat(document.getElementById("milkSnf").value);
 
@@ -111,7 +113,7 @@ async function saveClusterEntry(sendWhatsApp) {
                 `🏢 *समिति:* ${samiti.name} (कोड: ${samiti.code})\n` +
                 `------------------------\n` +
                 `⚖️ *मात्रा:* ${newRecord.kg.toFixed(2)} Kg (${newRecord.ltr.toFixed(2)} Ltr)\n` +
-                `🧈 *फैट:* ${fat.toFixed(1)}% | *SNF:* ${snf.toFixed(1)}% (CLR: ${clr})\n` +
+                `🧈 *फैट:* ${fat.toFixed(1)}% | *SNF:* ${snf.toFixed(1)}%\n` +
                 `📊 *किलो फैट:* ${newRecord.kiloFat.toFixed(2)} | *किलो SNF:* ${newRecord.kiloSnf.toFixed(2)}\n` +
                 `💰 *रेट:* ₹${newRecord.ratePerLtr.toFixed(2)}/Ltr\n` +
                 `💵 *कुल राशि:* ₹${newRecord.amount.toFixed(2)}\n` +
